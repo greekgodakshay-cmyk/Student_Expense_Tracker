@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block page_title %}Calendar Ledger{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Monthly Expense Calendar</h2>
+    <p class="page-subtitle">Click any date to inspect entries or quickly add an expense/income for that day.</p>
+  </div>
+  <div class="flex-gap">
+    <div class="month-switcher">
+      <a href="{{ url_for('calendar_view', month=cal.prev_month) }}" class="btn btn-ghost btn-sm" aria-label="Previous month">&larr;</a>
+      <span class="month-switcher-label">{{ cal.month_label }}</span>
+      <a href="{{ url_for('calendar_view', month=cal.next_month) }}" class="btn btn-ghost btn-sm" aria-label="Next month">&rarr;</a>
+    </div>
+    <a href="{{ url_for('calendar_view', month=cal.today_month, date=cal.today_iso) }}" class="btn btn-secondary btn-sm">Today</a>
+  </div>
+</div>
+
+<section class="grid grid-main-side" style="align-items:start;">
+  <div class="card">
+    <div class="calendar-grid mb-1">
+      {% for day_name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}
+      <div class="cal-head">{{ day_name }}</div>
+      {% endfor %}
+    </div>
+    <div class="calendar-grid">
+      {% for week in cal.weeks %}
+        {% for cell in week %}
+        <button type="button"
+                data-cal-date="{{ cell.iso }}"
+                class="cal-cell {{ 'muted' if not cell.in_month else '' }} {{ 'today' if cell.is_today else '' }} {{ 'selected' if cell.iso == selected_date else '' }}"
+                aria-label="{{ cell.iso|date_short }}">
+          <span class="cal-day-num">{{ cell.day }}</span>
+          <span class="cal-amounts">
+            {% if cell.income_paise > 0 %}
+            <span class="cal-inc">+{{ cell.income_paise|inr_short }}</span>
+            {% endif %}
+            {% if cell.expense_paise > 0 %}
+            <span class="cal-exp">-{{ cell.expense_paise|inr_short }}</span>
+            {% endif %}
+          </span>
+        </button>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card" id="calendarDayPanel">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title" id="calPanelDate">{{ selected_date|date_short }}</h3>
+        <div class="card-muted">Day transaction summary</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2 mb-2" style="gap:10px;">
+      <div class="kpi-card accent-emerald" style="padding:10px 12px;">
+        <div class="kpi-label"><span>Income</span></div>
+        <div class="kpi-value income" style="font-size:1.05rem;" id="calPanelIncome">{{ day_income|inr }}</div>
+      </div>
+      <div class="kpi-card accent-red" style="padding:10px 12px;">
+        <div class="kpi-label"><span>Expense</span></div>
+        <div class="kpi-value expense" style="font-size:1.05rem;" id="calPanelExpense">{{ day_expense|inr }}</div>
+      </div>
+    </div>
+
+    <div class="flex-gap mb-2">
+      <a id="calQuickExpense" href="{{ url_for('add_transaction', kind='expense', date=selected_date) }}" class="btn btn-primary btn-sm" style="flex:1;">+ Expense</a>
+      <a id="calQuickIncome" href="{{ url_for('add_transaction', kind='income', date=selected_date) }}" class="btn btn-secondary btn-sm" style="flex:1;">+ Income</a>
+    </div>
+
+    <div id="calPanelList">
+      {% if day_txns %}
+        {% for t in day_txns %}
+        <div class="flex-between" style="padding:10px 0; border-bottom:1px solid var(--border);">
+          <div>
+            <div class="font-semibold">{{ t.title }}</div>
+            <div class="text-muted" style="font-size:0.78rem;">
+              <span class="cat-dot" style="display:inline-block;vertical-align:middle;background:{{ t.category_color }};margin-right:4px;"></span>
+              {{ t.category_name }} &middot; {{ t.payment_method }}
+            </div>
+          </div>
+          <div class="flex-gap">
+            <span class="{{ 'amt-income' if t.kind == 'income' else 'amt-expense' }}">
+              {{ '+' if t.kind == 'income' else '-' }}{{ t.amount_paise|inr }}
+            </span>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_transaction', txn_id=t.id) }}">Edit</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:22px 10px;">
+          <h3>No entries on this date</h3>
+          <p>Use the quick-add buttons above to record an expense or income.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

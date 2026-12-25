@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <section class="auth-brand-panel">
+    <div>
+      <div class="auth-logo-row">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Student Expense Tracker Logo">
+        <div>
+          <div style="font-size:1.15rem; font-weight:700;">Student Expense Tracker</div>
+          <div style="font-size:0.8rem; color:#9fb3c8;">Personal Finance &amp; Budget Manager</div>
+        </div>
+      </div>
+
+      <div class="auth-hero">
+        <h1>Smart, offline budgeting built for engineering students.</h1>
+        <p>Track daily campus expenses, set monthly budgets, monitor spending patterns, and export clean financial reports right from your computer.</p>
+        <ul class="auth-feature-list">
+          <li>100% offline SQLite storage &mdash; no internet or cloud needed</li>
+          <li>Exact Indian Rupee (&#8377;) accounting stored in integer paise</li>
+          <li>Interactive charts, calendar ledger, savings goals &amp; PDF/CSV export</li>
+          <li>Secure per-student account isolation with hashed passwords</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="auth-inst">
+      <strong>Don Bosco Institute of Technology, Bengaluru</strong><br>
+      Department of Computer Science &amp; Engineering &middot; Academic Year 2026&ndash;2027<br>
+      Guide: Mr. Tejas K M, Assistant Professor
+    </div>
+  </section>
+
+  <section class="auth-form-panel">
+    <div class="auth-card">
+      <h2>Welcome back</h2>
+      <p class="lead">Sign in to manage your expenses and monthly budget.</p>
+
+      <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}" novalidate>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group mb-2">
+          <label for="email" class="form-label">Email address</label>
+          <input id="email" name="email" type="email" class="form-control" required autocomplete="email"
+                 placeholder="student@example.com" value="{{ email_value }}">
+        </div>
+
+        <div class="form-group mb-2">
+          <label for="password" class="form-label">Password</label>
+          <input id="password" name="password" type="password" class="form-control" required autocomplete="current-password"
+                 placeholder="Enter your password">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px 16px; margin-top:6px;">
+          Sign In
+        </button>
+      </form>
+
+      <p class="mt-2 text-muted" style="font-size:0.88rem; text-align:center;">
+        New student? <a href="{{ url_for('register') }}" class="font-semibold">Create an account</a>
+      </p>
+
+      <div class="demo-credentials-box">
+        <strong>Demo Account (Pre-loaded):</strong><br>
+        Email: <code>demo@example.com</code><br>
+        Password: <code>Demo@12345</code>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

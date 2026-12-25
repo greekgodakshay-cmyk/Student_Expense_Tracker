@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block page_title %}Transactions{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Income &amp; Expense Ledger</h2>
+    <p class="page-subtitle">Search, filter, sort, and manage every financial record in your account.</p>
+  </div>
+  <div class="flex-gap">
+    <a href="{{ url_for('add_transaction', kind='income') }}" class="btn btn-secondary">+ Add Income</a>
+    <a href="{{ url_for('add_transaction', kind='expense') }}" class="btn btn-primary">+ Add Expense</a>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" action="{{ url_for('transactions') }}" class="card mb-2">
+  <div class="filter-bar">
+    <div class="form-group">
+      <label for="f_q" class="form-label">Search</label>
+      <input id="f_q" name="q" type="search" class="form-control" placeholder="Title, notes, category..." value="{{ filters.q }}">
+    </div>
+
+    <div class="form-group">
+      <label for="f_kind" class="form-label">Type</label>
+      <select id="f_kind" name="kind" class="form-control">
+        <option value="">All types</option>
+        <option value="expense" {{ 'selected' if filters.kind == 'expense' else '' }}>Expenses only</option>
+        <option value="income" {{ 'selected' if filters.kind == 'income' else '' }}>Income only</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="f_cat" class="form-label">Category</label>
+      <select id="f_cat" name="category_id" class="form-control">
+        <option value="">All categories</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" {{ 'selected' if filters.category_id == (c.id|string) else '' }}>
+          {{ c.name }} ({{ c.kind|title }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="f_pm" class="form-label">Payment Method</label>
+      <select id="f_pm" name="payment_method" class="form-control">
+        <option value="">All methods</option>
+        {% for pm in payment_methods %}
+        <option value="{{ pm }}" {{ 'selected' if filters.payment_method == pm else '' }}>{{ pm }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="f_from" class="form-label">From Date</label>
+      <input id="f_from" name="date_from" type="date" class="form-control" value="{{ filters.date_from }}">
+    </div>
+
+    <div class="form-group">
+      <label for="f_to" class="form-label">To Date</label>
+      <input id="f_to" name="date_to" type="date" class="form-control" value="{{ filters.date_to }}">
+    </div>
+
+    <div class="form-group">
+      <label for="f_min" class="form-label">Min Amount (&#8377;)</label>
+      <input id="f_min" name="min_amount" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" value="{{ filters.min_amount }}">
+    </div>
+
+    <div class="form-group">
+      <label for="f_max" class="form-label">Max Amount (&#8377;)</label>
+      <input id="f_max" name="max_amount" type="number" step="0.01" min="0" class="form-control" placeholder="Any" value="{{ filters.max_amount }}">
+    </div>
+  </div>
+
+  <div class="flex-between mt-2">
+    <div class="flex-gap">
+      <label for="f_sort" class="form-label" style="margin:0;">Sort:</label>
+      <select id="f_sort" name="sort" class="form-control" style="width:auto;">
+        <option value="newest" {{ 'selected' if filters.sort == 'newest' else '' }}>Newest first</option>
+        <option value="oldest" {{ 'selected' if filters.sort == 'oldest' else '' }}>Oldest first</option>
+        <option value="highest" {{ 'selected' if filters.sort == 'highest' else '' }}>Highest amount</option>
+        <option value="lowest" {{ 'selected' if filters.sort == 'lowest' else '' }}>Lowest amount</option>
+      </select>
+    </div>
+    <div class="flex-gap">
+      {% if has_filters %}
+      <a href="{{ url_for('transactions') }}" class="btn btn-secondary">Reset Filters</a>
+      {% endif %}
+      <button type="submit" class="btn btn-navy">Apply Filters</button>
+    </div>
+  </div>
+</form>
+
+<!-- Summary Strip -->
+<section class="grid grid-3 mb-2">
+  <div class="kpi-card accent-emerald" style="padding:12px 16px;">
+    <div class="kpi-label"><span>Filtered Income</span></div>
+    <div class="kpi-value income" style="font-size:1.2rem;">{{ total_income|inr }}</div>
+  </div>
+  <div class="kpi-card accent-red" style="padding:12px 16px;">
+    <div class="kpi-label"><span>Filtered Expenses</span></div>
+    <div class="kpi-value expense" style="font-size:1.2rem;">{{ total_expense|inr }}</div>
+  </div>
+  <div class="kpi-card accent-navy" style="padding:12px 16px;">
+    <div class="kpi-label"><span>Net ({{ transactions|length }} record{{ '' if transactions|length == 1 else 's' }})</span></div>
+    <div class="kpi-value {{ 'income' if net_total >= 0 else 'expense' }}" style="font-size:1.2rem;">{{ net_total|inr }}</div>
+  </div>
+</section>
+
+<!-- Ledger Table -->
+<section class="card" style="padding:0; overflow:hidden;">
+  {% if transactions %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Method</th>
+          <th>Type</th>
+          <th class="num">Amount</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr>
+          <td style="white-space:nowrap;">{{ t.txn_date|date_in }}</td>
+          <td>
+            <div class="font-semibold">{{ t.title }}</div>
+            {% if t.description %}
+            <div class="text-muted" style="font-size:0.77rem;">{{ t.description[:60] }}{{ '...' if t.description|length > 60 else '' }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <span class="cat-pill">
+              <span class="cat-dot" style="background:{{ t.category_color }}"></span>
+              {{ t.category_name }}
+            </span>
+          </td>
+          <td>{{ t.payment_method }}</td>
+          <td>
+            <span class="badge {{ 'badge-success' if t.kind == 'income' else 'badge-danger' }}">
+              {{ t.kind|title }}
+            </span>
+          </td>
+          <td class="num {{ 'amt-income' if t.kind == 'income' else 'amt-expense' }}">
+            {{ '+' if t.kind == 'income' else '-' }}{{ t.amount_paise|inr }}
+          </td>
+          <td class="num">
+            <div class="row-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-view-txn="{{ t.id }}" title="View details">View</button>
+              <a href="{{ url_for('edit_transaction', txn_id=t.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+              <form method="post" action="{{ url_for('delete_transaction', txn_id=t.id) }}"
+                    data-confirm-title="Delete Transaction"
+                    data-confirm="Delete '{{ t.title }}' ({{ t.amount_paise|inr }})? This action cannot be undone.">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <h3>No matching transactions</h3>
+    <p>{% if has_filters %}Try adjusting or resetting your search filters.{% else %}Record your first expense or income entry to get started.{% endif %}</p>
+    <div class="flex-gap" style="justify-content:center;">
+      {% if has_filters %}
+      <a href="{{ url_for('transactions') }}" class="btn btn-secondary btn-sm">Reset Filters</a>
+      {% endif %}
+      <a href="{{ url_for('add_transaction', kind='expense') }}" class="btn btn-primary btn-sm">+ Add Expense</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

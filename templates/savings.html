@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Savings Goals{% endblock %}
+{% block page_title %}Savings Goals{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Student Savings Goals</h2>
+    <p class="page-subtitle">Contributions are tracked separately from daily expenses so totals are never double-counted.</p>
+  </div>
+</div>
+
+<!-- Summary -->
+<section class="grid grid-3 mb-3">
+  <div class="kpi-card accent-emerald">
+    <div class="kpi-label"><span>Total Saved</span></div>
+    <div class="kpi-value income">{{ total_saved|inr }}</div>
+  </div>
+  <div class="kpi-card accent-navy">
+    <div class="kpi-label"><span>Combined Goal Target</span></div>
+    <div class="kpi-value">{{ total_target|inr }}</div>
+  </div>
+  <div class="kpi-card accent-amber">
+    <div class="kpi-label"><span>Overall Progress</span></div>
+    <div class="kpi-value">{{ overall_percent }}%</div>
+    <div class="progress-track mt-1">
+      <div class="progress-fill" data-progress-width="{{ overall_percent }}"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Create Goal Form -->
+<section class="card mb-3">
+  <h3 class="card-title mb-2">Create New Savings Goal</h3>
+  <form method="post" action="{{ url_for('savings') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="g_title" class="form-label">Goal Title *</label>
+        <input id="g_title" name="title" type="text" class="form-control" required maxlength="100" placeholder="e.g., New Headphones or College Trip">
+      </div>
+      <div class="form-group">
+        <label for="g_target" class="form-label">Target Amount (&#8377;) *</label>
+        <input id="g_target" name="target_amount" type="number" step="0.01" min="0.01" class="form-control" required placeholder="e.g., 5000.00">
+      </div>
+      <div class="form-group">
+        <label for="g_date" class="form-label">Target Date <span class="text-muted">(optional)</span></label>
+        <input id="g_date" name="target_date" type="date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label for="g_notes" class="form-label">Notes <span class="text-muted">(optional)</span></label>
+        <input id="g_notes" name="notes" type="text" class="form-control" maxlength="300" placeholder="Why are you saving for this?">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">+ Create Goal</button>
+    </div>
+  </form>
+</section>
+
+<!-- Goals List -->
+{% if goals %}
+<section class="grid grid-2">
+  {% for g in goals %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">{{ g.title }}</h3>
+        <div class="card-muted">
+          {% if g.target_date %}Target date: {{ g.target_date|date_short }}{% else %}No deadline{% endif %}
+        </div>
+      </div>
+      <span class="badge {{ 'badge-success' if g.status == 'achieved' else 'badge-info' }}">
+        {{ 'Achieved' if g.status == 'achieved' else 'Active' }}
+      </span>
+    </div>
+
+    {% if g.notes %}
+    <p class="text-muted" style="font-size:0.86rem; margin:0 0 12px;">{{ g.notes }}</p>
+    {% endif %}
+
+    <div class="flex-between" style="font-size:0.88rem; margin-bottom:5px;">
+      <span><strong>{{ g.saved_paise|inr }}</strong> saved of {{ g.target_paise|inr }}</span>
+      <span class="font-semibold">{{ g.percent }}%</span>
+    </div>
+    <div class="progress-track lg mb-1">
+      <div class="progress-fill" data-progress-width="{{ g.bar_percent }}"></div>
+    </div>
+    <div class="text-muted mb-2" style="font-size:0.78rem;">
+      {% if g.remaining_paise > 0 %}
+        {{ g.remaining_paise|inr }} more to reach target
+      {% else %}
+        Target amount reached!
+      {% endif %}
+    </div>
+
+    <!-- Add Contribution -->
+    <form method="post" action="{{ url_for('contribute_savings', goal_id=g.id) }}" class="mb-2"
+          style="padding:12px; background:var(--surface-subtle); border-radius:8px; border:1px solid var(--border);">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="flex-gap">
+        <input name="amount" type="number" step="0.01" min="0.01" class="form-control" style="flex:1; min-width:110px;" required placeholder="&#8377; Amount">
+        <input name="contribution_date" type="date" class="form-control" style="width:145px;" value="{{ today_iso }}" required>
+        <input name="note" type="text" class="form-control" style="flex:1; min-width:120px;" placeholder="Note (optional)">
+        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+      </div>
+    </form>
+
+    {% if g.contributions %}
+    <div class="mb-2" style="font-size:0.8rem;">
+      <strong class="text-muted">Recent Contributions:</strong>
+      {% for c in g.contributions %}
+      <div class="flex-between" style="padding:4px 0; border-bottom:1px solid var(--border);">
+        <span class="text-muted">{{ c.contribution_date|date_short }}{% if c.note %} &middot; {{ c.note }}{% endif %}</span>
+        <span class="amt-income">+{{ c.amount_paise|inr }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="flex-gap">
+      <button type="button" class="btn btn-secondary btn-sm"
+              data-edit-goal="1"
+              data-goal-id="{{ g.id }}"
+              data-goal-title="{{ g.title }}"
+              data-goal-target="{{ g.target_paise|paise_input }}"
+              data-goal-date="{{ g.target_date or '' }}"
+              data-goal-notes="{{ g.notes }}">Edit</button>
+      <form method="post" action="{{ url_for('toggle_savings_goal', goal_id=g.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm">
+          {{ 'Reopen Goal' if g.status == 'achieved' else 'Mark Achieved' }}
+        </button>
+      </form>
+      <form method="post" action="{{ url_for('delete_savings_goal', goal_id=g.id) }}"
+            data-confirm-title="Delete Savings Goal"
+            data-confirm="Delete '{{ g.title }}' and all its contributions?">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<div class="card empty-state">
+  <h3>No savings goals yet</h3>
+  <p>Create a goal above to set aside money for gadgets, exam fees, books, or trips.</p>
+</div>
+{% endif %}
+
+<!-- Edit Goal Modal -->
+<div class="modal-backdrop" id="editGoalModal" role="dialog" aria-modal="true" aria-labelledby="editGoalTitleLbl">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="editGoalTitleLbl">Edit Savings Goal</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-modal="editGoalModal">&times;</button>
+    </div>
+    <form id="editGoalForm" method="post" action="">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-body grid" style="gap:12px;">
+        <div class="form-group">
+          <label for="editGoalTitle" class="form-label">Goal Title *</label>
+          <input id="editGoalTitle" name="title" type="text" class="form-control" required maxlength="100">
+        </div>
+        <div class="form-group">
+          <label for="editGoalTarget" class="form-label">Target Amount (&#8377;) *</label>
+          <input id="editGoalTarget" name="target_amount" type="number" step="0.01" min="0.01" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="editGoalDate" class="form-label">Target Date</label>
+          <input id="editGoalDate" name="target_date" type="date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editGoalNotes" class="form-label">Notes</label>
+          <textarea id="editGoalNotes" name="notes" class="form-control" maxlength="300"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal="editGoalModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

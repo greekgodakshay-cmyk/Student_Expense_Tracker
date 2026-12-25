@@ -1,0 +1,113 @@
+====================================================================
+           STUDENT EXPENSE & BUDGET TRACKER - HOW TO RUN
+====================================================================
+Don Bosco Institute of Technology, Bengaluru
+Department of Computer Science and Engineering (2026-2027)
+Guide: Mr. Tejas K M, Assistant Professor
+
+--------------------------------------------------------------------
+1. HOW TO EXTRACT THE ZIP FILE
+--------------------------------------------------------------------
+1. Download or copy "Student_Expense_Tracker_Portable.zip".
+2. Right-click the ZIP file and click "Extract All...".
+3. Choose a normal folder such as Downloads, Desktop, or Documents.
+4. Click "Extract".
+   IMPORTANT: Do NOT double-click START.bat directly from inside
+   the ZIP preview window. Always extract the folder first!
+
+--------------------------------------------------------------------
+2. HOW TO START THE APPLICATION
+--------------------------------------------------------------------
+1. Open the extracted "Student_Expense_Tracker" folder.
+2. Double-click "START.bat".
+3. A black terminal window will open and verify:
+      - Portable Python runtime detected
+      - Flask dependencies verified
+      - SQLite database initialized
+      - Local server started
+      - Application ready
+4. Your default web browser will open automatically.
+5. Keep the terminal window open while using the application.
+
+No internet connection, Python installation, VS Code, or
+Administrator permission is required!
+
+--------------------------------------------------------------------
+3. DEFAULT LOCALHOST URL & PORT CHANGES
+--------------------------------------------------------------------
+Default URL:
+   http://127.0.0.1:5050
+
+If another program is already using port 5050, START.bat will
+automatically pick a safe nearby port (for example, 5051) and
+print the exact URL inside the terminal window.
+
+--------------------------------------------------------------------
+4. DEMO LOGIN CREDENTIALS
+--------------------------------------------------------------------
+Email    : demo@example.com
+Password : Demo@12345
+
+The demo account comes pre-loaded with sample income, expenses,
+monthly budgets, categories, savings goals, and notifications.
+You can also click "Create an account" on the login page to
+register a fresh student account.
+
+--------------------------------------------------------------------
+5. HOW TO STOP THE APPLICATION
+--------------------------------------------------------------------
+Option A: Double-click "STOP.bat" inside the project folder.
+Option B: Click the server terminal window and press Ctrl + C.
+
+Stopping the server does NOT delete your saved data.
+STOP.bat only stops Student Expense Tracker and never closes
+unrelated Python programs or other Flask apps.
+
+--------------------------------------------------------------------
+6. WHERE THE DATABASE IS STORED
+--------------------------------------------------------------------
+All data is stored locally inside:
+   instance\expense_tracker.db
+
+The local session secret key is auto-generated on first launch at:
+   instance\.secret_key
+
+--------------------------------------------------------------------
+7. HOW TO OPEN THE PYTHON SOURCE CODE
+--------------------------------------------------------------------
+All source files are kept readable in the main folder:
+   - app.py             (Flask routes and controllers)
+   - config.py          (Paths and configuration)
+   - database.py        (SQLite connection helpers)
+   - services.py        (Validation, budgets, analytics, CSV)
+   - pdf_export.py      (Pure-Python PDF report generator)
+   - schema.sql         (Database tables and constraints)
+   - seed_demo.py       (One-time demo account data)
+   - templates\         (HTML / Jinja2 pages)
+   - static\css\        (Styling)
+   - static\js\         (Interactive charts and UI scripts)
+
+Right-click any file and choose "Open with Notepad" or any editor.
+
+--------------------------------------------------------------------
+8. HOW TO TRANSFER TO ANOTHER COMPUTER
+--------------------------------------------------------------------
+1. Close the app with STOP.bat.
+2. Copy the entire "Student_Expense_Tracker" folder (or the ZIP)
+   to a USB drive or another Windows x64 laptop.
+3. Extract/paste into a writable folder and double-click START.bat.
+
+--------------------------------------------------------------------
+9. COMMON TROUBLESHOOTING
+--------------------------------------------------------------------
+- Windows SmartScreen warning:
+  Click "More info" -> "Run anyway" (normal for local .bat files).
+- "Folder is not writable":
+  Do not run from Program Files or a read-only ZIP view.
+  Extract to Desktop, Downloads, or Documents.
+- Browser did not open automatically:
+  Look at the URL printed in the terminal window (usually
+  http://127.0.0.1:5050) and type it into Chrome or Edge.
+- "Bundled Python runtime was not found":
+  Make sure the "runtime" folder stayed next to START.bat.
+====================================================================

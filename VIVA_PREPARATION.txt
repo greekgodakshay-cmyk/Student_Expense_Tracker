@@ -1,0 +1,389 @@
+====================================================================
+      STUDENT EXPENSE & BUDGET TRACKER - VIVA PREPARATION GUIDE
+====================================================================
+Don Bosco Institute of Technology, Bengaluru
+Department of Computer Science and Engineering
+Academic Year: 2026-2027
+Project Guide: Mr. Tejas K M, Assistant Professor
+Course: 5th Semester B.E. CSE - Software Engineering Mini Project
+
+====================================================================
+1. PROJECT INTRODUCTION
+====================================================================
+Student Expense & Budget Tracker is a lightweight, offline local web
+application built with Python, Flask, and SQLite. It allows college
+students to log daily expenses and income, set monthly budgets, view
+spending charts, track savings goals, and export monthly reports in
+CSV, printable HTML, and PDF formats.
+
+====================================================================
+2. PROBLEM STATEMENT
+====================================================================
+College students commonly manage pocket money, hostel fees, canteen
+meals, travel passes, and study expenses using memory, paper notes,
+or generic spreadsheet apps. Without structured tracking and budget
+warnings, students often overspend before the month ends and cannot
+see which category consumes most of their allowance.
+
+====================================================================
+3. OBJECTIVES
+====================================================================
+- Provide a simple, offline tool to record daily expenses & income.
+- Prevent floating-point rounding errors using integer paise storage.
+- Alert students when monthly spending reaches 70%, 90%, or >100%.
+- Offer interactive analytics, calendar lookup, and report exports.
+- Protect each student's data through authentication and isolation.
+- Run portably on any Windows x64 laptop with zero setup or internet.
+
+====================================================================
+4. EXISTING SYSTEM
+====================================================================
+- Notebooks / mental math: error-prone, no search, no totals, no charts.
+- Manual spreadsheets: require formulas, fragile on phones, no alerts.
+- Online finance apps: require internet, cloud accounts, or bank links.
+
+====================================================================
+5. PROPOSED SYSTEM
+====================================================================
+A self-contained local web application running on localhost
+(127.0.0.1:5050) using Flask and SQLite. Everything stays offline on
+the student's machine, bundled with a portable Python 3.11 runtime so
+it starts with a single double-click on START.bat.
+
+====================================================================
+6. INCREMENTAL DEVELOPMENT METHODOLOGY
+====================================================================
+We followed an Incremental SDLC model:
+  Increment 1: Database schema, auth, config, and portable runtime.
+  Increment 2: Expense & income CRUD with Decimal/paise precision.
+  Increment 3: Categories, monthly budgets, thresholds, notifications.
+  Increment 4: Search/filter/sort, analytics SVG charts, calendar.
+  Increment 5: Savings goals, activity log, CSV/PDF/print reports.
+  Increment 6: Testing, browser checks, docs, and portable ZIP build.
+
+====================================================================
+7. TECHNOLOGIES USED
+====================================================================
+- Backend    : Python 3.11.9 (embeddable x64), Flask 3.1.3,
+               python-dotenv 1.2.4, Python standard library
+- Database   : SQLite 3 via built-in sqlite3 module
+- Frontend   : HTML5, CSS3, Vanilla JavaScript, Jinja2 templates
+- Charts/PDF : Pure local SVG charts & pure-Python PDF 1.4 generator
+- Testing    : pytest (development dependency only)
+
+====================================================================
+8. THREE-LAYER ARCHITECTURE
+====================================================================
+1. Presentation Layer : templates/*.html, static/css/style.css,
+                        static/js/app.js (Jinja2 UI in browser)
+2. Application Layer  : app.py (Flask routes, auth, CSRF) and
+                        services.py (validation, budgets, analytics)
+                        and pdf_export.py (report generation)
+3. Data Layer         : database.py + schema.sql + SQLite database
+                        (instance/expense_tracker.db)
+
+====================================================================
+9. DATABASE TABLES (8 NORMALIZED TABLES)
+====================================================================
+1. users                 - Student accounts, hashed passwords, theme.
+2. categories            - Per-user expense & income categories.
+3. transactions          - All expense/income entries (amount_paise).
+4. budgets               - Monthly spending limit per user & month.
+5. savings_goals         - Separate target savings goals.
+6. savings_contributions - Deposits toward savings goals.
+7. notifications         - Local deduplicated budget alerts.
+8. activity_logs         - Timestamped audit trail of user actions.
+
+====================================================================
+10. PRIMARY KEY AND FOREIGN KEY
+====================================================================
+- Primary Key (PK): Uniquely identifies each row (e.g., id in users,
+  transactions, categories, budgets).
+- Foreign Key (FK): Links a child row to a parent row's primary key
+  (e.g., transactions.user_id -> users.id ON DELETE CASCADE and
+  transactions.category_id -> categories.id ON DELETE RESTRICT).
+- In SQLite, foreign keys must be enabled per connection using:
+  PRAGMA foreign_keys = ON; (done in database.py -> get_connection()).
+
+====================================================================
+11. CRUD OPERATIONS
+====================================================================
+- Create : INSERT INTO transactions (...) VALUES (...)
+- Read   : SELECT ... FROM transactions WHERE user_id = ?
+- Update : UPDATE transactions SET ... WHERE id = ? AND user_id = ?
+- Delete : DELETE FROM transactions WHERE id = ? AND user_id = ?
+
+Every query uses '?' placeholders (parameterized SQL) to prevent
+SQL injection, and filters by user_id to enforce data isolation.
+
+====================================================================
+12. FLASK ROUTING
+====================================================================
+Flask maps URL paths to Python functions using @app.route(...).
+Examples:
+  /dashboard                  -> dashboard()
+  /transactions               -> transactions()
+  /transactions/new           -> add_transaction()
+  /transactions/<id>/edit     -> edit_transaction(txn_id)
+  /transactions/<id>/delete   -> delete_transaction(txn_id)
+  /budgets                    -> budgets()
+  /analytics                  -> analytics()
+  /reports/export/csv         -> export_csv()
+  /reports/export/pdf         -> export_pdf()
+
+====================================================================
+13. SQLITE WORKING
+====================================================================
+SQLite is an embedded, serverless relational database stored in a
+single file (instance/expense_tracker.db). Python talks to it directly
+using the built-in sqlite3 module. There is no separate database
+server to install, making it ideal for portable student projects.
+
+====================================================================
+14. JINJA2 TEMPLATES
+====================================================================
+Jinja2 lets HTML pages reuse a shared layout (base.html) through
+{% extends "base.html" %} and {% block content %}. It automatically
+escapes HTML output to prevent Cross-Site Scripting (XSS) and uses
+custom filters like |inr for ₹ formatting and |date_in for DD-MM-YYYY.
+
+====================================================================
+15. AUTHENTICATION AND SESSIONS
+====================================================================
+- Protected routes use the @login_required decorator in app.py.
+- On login, session.clear() resets old session data and stores
+  session["user_id"] in a cryptographically signed HttpOnly cookie.
+- CSRF tokens stored in the session are verified on every POST form
+  using hmac.compare_digest().
+
+====================================================================
+16. PASSWORD HASHING
+====================================================================
+Plaintext passwords are NEVER stored. On registration, app.py calls
+werkzeug.security.generate_password_hash(password). On login, it
+verifies using check_password_hash(stored_hash, entered_password).
+
+====================================================================
+17. BUDGET CALCULATION ALGORITHM
+====================================================================
+Implemented in services.py -> compute_budget_metrics():
+  1. If no budget record exists -> status = "No budget set" (0%).
+  2. If budget == 0 and expense == 0 -> status = "Zero budget set".
+  3. If budget == 0 and expense > 0  -> status = "Budget exceeded".
+  4. Otherwise: percent = (expense_paise * 100) / budget_paise
+     - percent < 70        -> Green  ("Within budget")
+     - 70 <= percent < 90  -> Amber  ("Approaching limit")
+     - 90 <= percent <=100 -> Red    ("Near budget limit")
+     - percent > 100       -> Red    ("Budget exceeded")
+  5. remaining_budget_paise = budget_paise - expense_paise.
+
+====================================================================
+18. EXPENSE CALCULATION LOGIC (INTEGER PAISE)
+====================================================================
+Floating-point math causes errors like 0.1 + 0.2 = 0.30000000000000004.
+To guarantee exact rupee accounting:
+  1. User input string is parsed with Python's Decimal module in
+     services.py -> parse_rupees_to_paise().
+  2. It rejects negative numbers, zero (where disallowed), NaN, Inf,
+     and values with more than 2 decimal places.
+  3. It multiplies by 100 and stores an exact INTEGER (paise).
+  4. When displaying, format_inr() converts paise back to ₹x,xx,xxx.xx
+     using Indian numbering format.
+
+====================================================================
+19. TESTING METHODS
+====================================================================
+- Automated unit & integration tests (pytest) in tests/ using
+  isolated temporary SQLite databases (never touching demo data).
+- Manual & browser-based functional inspection across desktop/mobile.
+- Clean portable ZIP extraction test in an independent folder with
+  spaces in the path and system Python removed from PATH.
+
+====================================================================
+20. LIMITATIONS
+====================================================================
+- Single-machine local database (no multi-device cloud sync).
+- Designed for individual students (no bank API auto-import).
+- Direct PDF export uses built-in Helvetica font, so it renders "Rs."
+  instead of the Unicode ₹ glyph (HTML Print & CSV show ₹).
+- Built-in Flask/Werkzeug server is intended for local academic demo,
+  not high-traffic public internet hosting.
+
+====================================================================
+21. FUTURE ENHANCEMENTS
+====================================================================
+- Recurring monthly expense templates (hostel rent, mess, recharge).
+- Receipt image attachments stored locally.
+- Split-expense tracking for hostel roommates.
+- Encrypted backup and restore of the SQLite database file.
+- Multi-currency support and semester-level comparison reports.
+
+====================================================================
+30 LIKELY VIVA QUESTIONS & CONCISE ANSWERS
+====================================================================
+Q1.  What is the title of your project?
+A1.  Student Expense & Budget Tracker, a 5th semester CSE Software
+     Engineering mini project.
+
+Q2.  Which architecture did you use?
+A2.  Three-layer architecture: Presentation (HTML/CSS/JS/Jinja2),
+     Application (Flask/Python services), and Data (SQLite).
+
+Q3.  Why did you choose Flask over Django?
+A3.  Flask is lightweight, easy for students to understand, has very
+     few dependencies, and fits a portable offline web application.
+
+Q4.  Why did you choose SQLite instead of MySQL?
+A4.  SQLite stores data in a single local file with no server setup,
+     making it fully portable on any borrowed Windows laptop.
+
+Q5.  Why do you store amounts as integer paise?
+A5.  To avoid binary floating-point rounding errors and keep every
+     rupee addition, subtraction, and percentage exact.
+
+Q6.  Which Python module validates currency inputs?
+A6.  Python's built-in decimal module (Decimal class).
+
+Q7.  How many tables are in your database?
+A7.  8 normalized tables: users, categories, transactions, budgets,
+     savings_goals, savings_contributions, notifications, activity_logs.
+
+Q8.  How do you prevent SQL injection?
+A8.  Every SQL query uses parameterized '?' placeholders instead of
+     string concatenation.
+
+Q9.  How do you prevent Cross-Site Scripting (XSS)?
+A9.  Jinja2 auto-escapes template variables, and JavaScript uses an
+     escapeHtml() helper when inserting dynamic text.
+
+Q10. How do you prevent Cross-Site Request Forgery (CSRF)?
+A10. Every POST form sends a session-bound _csrf_token verified on
+     the server using constant-time hmac.compare_digest().
+
+Q11. How are passwords secured?
+A11. Hashed with werkzeug.security.generate_password_hash() and checked
+     via check_password_hash(). No plaintext passwords are stored.
+
+Q12. What ensures one student cannot view another student's data?
+A12. Every database query filters by user_id = g.user["id"] loaded
+     from the authenticated session.
+
+Q13. What happens if someone tries to delete a category in use?
+A13. Deletion is blocked both in app.py and by the database foreign
+     key rule ON DELETE RESTRICT, showing a safe warning message.
+
+Q14. What are the budget warning thresholds?
+A14. Below 70%: Green; 70% to <90%: Amber; 90% to 100%: Red;
+     Above 100%: Budget exceeded.
+
+Q15. How do you handle zero or missing budgets?
+A15. Checked explicitly before dividing so ZeroDivisionError never
+     occurs. Missing shows "No budget set"; zero shows "Zero budget
+     set" or "Budget exceeded" if expenses > 0.
+
+Q16. Are savings contributions counted as expenses?
+A16. No. Savings goals and contributions live in separate tables to
+     avoid double-counting money.
+
+Q17. How do notifications avoid duplicates?
+A17. A UNIQUE(user_id, notif_key) constraint plus INSERT OR IGNORE.
+
+Q18. How are charts rendered without internet or Chart.js CDN?
+A18. Generated locally as interactive SVG elements using Vanilla
+     JavaScript from real SQLite JSON data.
+
+Q19. How does CSV export avoid Excel formula injection?
+A19. Text cells starting with =, +, -, @, tab, or CR are prefixed
+     with a single quote before writing with Python's csv module.
+
+Q20. How does direct PDF export work without ReportLab?
+A20. pdf_export.py writes raw PDF 1.4 objects, Helvetica fonts, A4
+     layout commands, and cross-reference tables using pure Python.
+
+Q21. How is the application portable without installing Python?
+A21. It bundles the official Windows x64 Python 3.11 embeddable
+     runtime and Flask wheels inside runtime/ with a local ._pth file.
+
+Q22. Why didn't you copy a .venv folder for portability?
+A22. Virtual environments hardcode absolute paths to the original
+     computer's Python installation and fail on other machines.
+
+Q23. Why does the app use port 5050?
+A23. To avoid conflicting with other local Flask apps (e.g., port
+     5000). If 5050 is busy, server_launcher.py selects 5051+.
+
+Q24. How does STOP.bat avoid killing unrelated Python apps?
+A24. It reads instance/server.json, verifies the exact PID executable
+     path matches runtime\python.exe, verifies the /health instance
+     token, and terminates only that verified PID.
+
+Q25. Why is debug mode turned off in START.bat?
+A25. Flask debug mode exposes the interactive debugger and auto-
+     reloader, which are unsafe and spawn duplicate child processes.
+
+Q26. What does schema.sql contain?
+A26. All CREATE TABLE statements, PRIMARY/FOREIGN keys, CHECK/UNIQUE
+     constraints, and performance indexes.
+
+Q27. What happens on first launch of a fresh extracted copy?
+A27. config.py creates instance/.secret_key, database.py initializes
+     the SQLite schema, and seed_demo.py seeds demo@example.com once.
+
+Q28. How do you ensure demo data is not duplicated on restart?
+A28. seed_demo.py checks if demo@example.com already exists before
+     inserting any rows and skips seeding if found.
+
+Q29. Which SDLC model was used?
+A29. Incremental model — building, integrating, and testing working
+     modules step by step.
+
+Q30. How did you verify your code?
+A30. Automated pytest suite on isolated temp DBs, live browser UI
+     inspection, and an independent extracted ZIP portability test.
+
+====================================================================
+THREE-MINUTE DEMONSTRATION SCRIPT
+====================================================================
+0:00 - 0:25 | Double-click START.bat. Point out offline startup,
+              portable Python verification, and automatic browser
+              launch on http://127.0.0.1:5050.
+0:25 - 0:50 | Log in with demo@example.com / Demo@12345. Explain the
+              Dashboard KPIs, amber budget warning bar (~84%), and
+              clickable summary cards.
+0:50 - 1:20 | Click "+ Add Expense", add "Project Printing" ₹150.00
+              via UPI. Show it appearing in Transactions and updating
+              Dashboard totals immediately. Edit and delete it.
+1:20 - 1:45 | Open Search/Filter, filter by UPI or Food, sort by
+              highest amount, then reset filters.
+1:45 - 2:10 | Show Analytics (hover over donut & bar charts), then
+              open Calendar and click today's date to show entries.
+2:10 - 2:35 | Open Savings Goals (separate from expenses), Notifications
+              (70% alert), and Reports -> click Download CSV & PDF.
+2:35 - 3:00 | Show Dark Mode toggle, Activity Log, then double-click
+              STOP.bat to shut down cleanly preserving all data.
+
+====================================================================
+WHICH FILE TO OPEN WHEN THE TEACHER ASKS FOR CODE
+====================================================================
+- Backend & Flask Routes : app.py (create_app, dashboard, transactions,
+                           budgets, analytics, calendar_view, savings)
+- Authentication         : app.py (register, login, logout,
+                           login_required, _validate_csrf)
+- Database Schema        : schema.sql (all 8 CREATE TABLE statements)
+- Database Connection    : database.py (get_connection, init_db, get_db)
+- Expense Insertion      : app.py -> add_transaction()
+- Expense Deletion       : app.py -> delete_transaction()
+- Budget Calculation     : services.py -> compute_budget_metrics()
+- Currency Precision     : services.py -> parse_rupees_to_paise(),
+                           format_inr()
+- Analytics Aggregation  : services.py -> get_analytics_payload()
+- CSV & PDF Export       : services.py -> build_monthly_csv(),
+                           pdf_export.py -> generate_monthly_pdf()
+- Demo Seeding           : seed_demo.py -> seed_demo_data()
+- Portable Launcher      : server_launcher.py, START.bat, STOP.bat
+- Frontend Templates     : templates\base.html, dashboard.html,
+                           transactions.html, analytics.html
+- Styling (CSS)          : static\css\style.css
+- JavaScript & Charts    : static\js\app.js
+- Automated Tests        : tests\test_app.py
+====================================================================

@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Welcome, {{ current_user.full_name.split()[0] }}</h2>
+    <p class="page-subtitle">Financial overview for {{ summary.month_label }} &middot; All amounts in Indian Rupees (&#8377;)</p>
+  </div>
+  <div class="flex-gap">
+    <div class="month-switcher">
+      <a href="{{ url_for('dashboard', month=prev_month) }}" class="btn btn-ghost btn-sm" aria-label="Previous month">&larr;</a>
+      <span class="month-switcher-label">{{ summary.month_label }}</span>
+      <a href="{{ url_for('dashboard', month=next_month) }}" class="btn btn-ghost btn-sm" aria-label="Next month">&rarr;</a>
+    </div>
+    <a href="{{ url_for('add_transaction', kind='income') }}" class="btn btn-secondary btn-sm">+ Add Income</a>
+    <a href="{{ url_for('add_transaction', kind='expense') }}" class="btn btn-primary btn-sm">+ Add Expense</a>
+  </div>
+</div>
+
+{% if summary.budget_status_code == 'exceeded' %}
+<div class="banner banner-danger" role="alert">
+  <div>
+    <strong>Budget Exceeded!</strong> You have spent {{ summary.expense_paise|inr }} this month
+    {% if summary.budget_paise > 0 %}
+      against a budget of {{ summary.budget_paise|inr }} ({{ summary.budget_percent }}%).
+    {% else %}
+      with a zero monthly budget set.
+    {% endif %}
+  </div>
+  <a href="{{ url_for('budgets', month=summary.year_month) }}" class="btn btn-danger btn-sm">Review Budget</a>
+</div>
+{% elif summary.budget_status_code == 'danger' %}
+<div class="banner banner-danger" role="alert">
+  <div>
+    <strong>Near Budget Limit ({{ summary.budget_percent }}%).</strong>
+    Only {{ summary.remaining_budget_paise|inr }} left in your {{ summary.month_label }} budget.
+  </div>
+  <a href="{{ url_for('budgets', month=summary.year_month) }}" class="btn btn-secondary btn-sm">Manage Budget</a>
+</div>
+{% elif summary.budget_status_code == 'warning' %}
+<div class="banner banner-warning" role="alert">
+  <div>
+    <strong>Approaching Budget Limit ({{ summary.budget_percent }}%).</strong>
+    You have {{ summary.remaining_budget_paise|inr }} remaining for {{ summary.month_label }}.
+  </div>
+  <a href="{{ url_for('budgets', month=summary.year_month) }}" class="btn btn-secondary btn-sm">View Budget</a>
+</div>
+{% endif %}
+
+<!-- Interactive Primary KPI Cards -->
+<section class="grid grid-4 mb-2" aria-label="Monthly financial summary">
+  <a class="kpi-card accent-emerald" href="{{ url_for('transactions', kind='income', date_from=summary.start_date, date_to=summary.end_date) }}">
+    <div class="kpi-label"><span>Total Monthly Income</span><span>&rarr;</span></div>
+    <div class="kpi-value income" data-count-paise="{{ summary.income_paise }}">{{ summary.income_paise|inr }}</div>
+    <div class="kpi-hint">{{ summary.income_count }} income record(s)</div>
+  </a>
+
+  <a class="kpi-card accent-red" href="{{ url_for('transactions', kind='expense', date_from=summary.start_date, date_to=summary.end_date) }}">
+    <div class="kpi-label"><span>Total Monthly Expenses</span><span>&rarr;</span></div>
+    <div class="kpi-value expense" data-count-paise="{{ summary.expense_paise }}">{{ summary.expense_paise|inr }}</div>
+    <div class="kpi-hint">{{ summary.expense_count }} expense record(s)</div>
+  </a>
+
+  <div class="kpi-card accent-navy">
+    <div class="kpi-label"><span>Remaining Balance</span></div>
+    <div class="kpi-value {{ 'income' if summary.balance_paise >= 0 else 'expense' }}" data-count-paise="{{ summary.balance_paise }}">{{ summary.balance_paise|inr }}</div>
+    <div class="kpi-hint">Income minus expenses</div>
+  </div>
+
+  <a class="kpi-card accent-amber" href="{{ url_for('budgets', month=summary.year_month) }}">
+    <div class="kpi-label"><span style="white-space:nowrap;">Budget</span><span class="badge badge-{{ summary.budget_badge_class }}">{{ summary.budget_status }}</span></div>
+    {% if summary.has_budget %}
+      <div class="kpi-value" data-count-paise="{{ summary.budget_paise }}">{{ summary.budget_paise|inr }}</div>
+      <div class="kpi-hint">Remaining: {{ summary.remaining_budget_paise|inr }}</div>
+    {% else %}
+      <div class="kpi-value" style="font-size:1.15rem; color:var(--text-muted);">Not set</div>
+      <div class="kpi-hint">Click to set a monthly budget</div>
+    {% endif %}
+  </a>
+</section>
+
+<!-- Secondary KPIs -->
+<section class="grid grid-3 mb-3">
+  <a class="kpi-card accent-navy" href="{{ url_for('transactions', kind='expense', date_from=summary.today_iso, date_to=summary.today_iso) }}">
+    <div class="kpi-label"><span>Today's Expenditure</span><span>{{ summary.today_iso|date_short }}</span></div>
+    <div class="kpi-value" data-count-paise="{{ summary.today_expense_paise }}">{{ summary.today_expense_paise|inr }}</div>
+    <div class="kpi-hint">Click to view today's expenses</div>
+  </a>
+
+  <a class="kpi-card accent-emerald" href="{{ url_for('transactions', date_from=summary.start_date, date_to=summary.end_date) }}">
+    <div class="kpi-label"><span>Total Transactions</span><span>{{ summary.month_label }}</span></div>
+    <div class="kpi-value">{{ summary.txn_count }}</div>
+    <div class="kpi-hint">{{ summary.expense_count }} expenses &middot; {{ summary.income_count }} income</div>
+  </a>
+
+  <a class="kpi-card accent-amber" href="{{ url_for('analytics', month=summary.year_month) }}">
+    <div class="kpi-label"><span>Highest Spending Category</span><span>&rarr;</span></div>
+    {% if summary.top_category %}
+      <div class="kpi-value" style="font-size:1.2rem;">{{ summary.top_category.category_name }}</div>
+      <div class="kpi-hint">{{ summary.top_category.total_paise|inr }} across {{ summary.top_category.txn_count }} entry(ies)</div>
+    {% else %}
+      <div class="kpi-value" style="font-size:1.1rem; color:var(--text-muted);">No expenses yet</div>
+      <div class="kpi-hint">Add your first expense to see insights</div>
+    {% endif %}
+  </a>
+</section>
+
+<!-- Budget Progress Bar -->
+<section class="card mb-3">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Monthly Spending Progress</h3>
+      <div class="card-muted">
+        {% if summary.has_budget and summary.budget_paise > 0 %}
+          {{ summary.expense_paise|inr }} spent of {{ summary.budget_paise|inr }} ({{ summary.budget_percent }}%)
+        {% elif summary.has_budget %}
+          Zero budget configured for {{ summary.month_label }}.
+        {% else %}
+          No monthly budget configured yet for {{ summary.month_label }}.
+        {% endif %}
+      </div>
+    </div>
+    <a href="{{ url_for('budgets', month=summary.year_month) }}" class="btn btn-secondary btn-sm">
+      {{ 'Edit Budget' if summary.has_budget else 'Set Budget' }}
+    </a>
+  </div>
+  <div class="progress-track lg">
+    <div class="progress-fill {{ summary.budget_badge_class }}" data-progress-width="{{ summary.budget_bar_percent }}"></div>
+  </div>
+  <div class="flex-between mt-1" style="font-size:0.78rem; color:var(--text-muted);">
+    <span>0% &mdash; Safe</span>
+    <span>70% &mdash; Warning</span>
+    <span>90% &mdash; Critical</span>
+    <span>100% &mdash; Limit</span>
+  </div>
+</section>
+
+<!-- Main Split: Recent Transactions & Side Breakdown -->
+<section class="grid grid-main-side">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Recent Transactions</h3>
+      <a href="{{ url_for('transactions') }}" class="btn btn-ghost btn-sm">View all &rarr;</a>
+    </div>
+    {% if recent_txns %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Date</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in recent_txns %}
+          <tr>
+            <td>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:0; font-weight:600; color:var(--text);" data-view-txn="{{ t.id }}">
+                {{ t.title }}
+              </button>
+              <div class="text-muted" style="font-size:0.75rem;">{{ t.payment_method }}</div>
+            </td>
+            <td>
+              <span class="cat-pill">
+                <span class="cat-dot" style="background:{{ t.category_color }}"></span>
+                {{ t.category_name }}
+              </span>
+            </td>
+            <td class="text-muted">{{ t.txn_date|date_short }}</td>
+            <td class="num {{ 'amt-income' if t.kind == 'income' else 'amt-expense' }}">
+              {{ '+' if t.kind == 'income' else '-' }}{{ t.amount_paise|inr }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+      <h3>No transactions yet</h3>
+      <p>Start tracking your pocket money and daily campus spending.</p>
+      <div class="flex-gap" style="justify-content:center;">
+        <a href="{{ url_for('add_transaction', kind='expense') }}" class="btn btn-primary btn-sm">+ Add Expense</a>
+        <a href="{{ url_for('add_transaction', kind='income') }}" class="btn btn-secondary btn-sm">+ Add Income</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="grid" style="align-content:start;">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Top Expense Categories</h3>
+        <a href="{{ url_for('analytics', month=summary.year_month) }}" class="btn btn-ghost btn-sm">Analytics &rarr;</a>
+      </div>
+      {% if top_categories %}
+        <div class="grid" style="gap:12px;">
+          {% for cat in top_categories %}
+          <div>
+            <div class="flex-between" style="font-size:0.86rem; margin-bottom:4px;">
+              <span class="cat-pill"><span class="cat-dot" style="background:{{ cat.color }}"></span>{{ cat.category_name }}</span>
+              <span class="font-semibold">{{ cat.total_paise|inr }} <span class="text-muted">({{ cat.percent }}%)</span></span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" data-progress-width="{{ cat.percent }}" style="background:{{ cat.color }};"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted" style="font-size:0.875rem; margin:0;">No spending recorded for {{ summary.month_label }} yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Active Savings Goals</h3>
+        <a href="{{ url_for('savings') }}" class="btn btn-ghost btn-sm">Manage &rarr;</a>
+      </div>
+      {% if active_goals %}
+        <div class="grid" style="gap:14px;">
+          {% for goal in active_goals %}
+          <div>
+            <div class="flex-between" style="font-size:0.86rem; margin-bottom:4px;">
+              <strong>{{ goal.title }}</strong>
+              <span class="text-muted">{{ goal.percent }}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" data-progress-width="{{ goal.percent }}"></div>
+            </div>
+            <div class="text-muted mt-1" style="font-size:0.76rem;">
+              {{ goal.saved_paise|inr }} saved of {{ goal.target_paise|inr }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted" style="font-size:0.875rem; margin:0;">No active savings goals yet. <a href="{{ url_for('savings') }}">Create one</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

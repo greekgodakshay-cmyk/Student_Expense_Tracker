@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Financial Reports{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h2>Monthly Reports &amp; Exports</h2>
+    <p class="page-subtitle">Export accurate financial summaries to CSV, direct PDF, or print / Save as PDF.</p>
+  </div>
+  <div class="flex-gap">
+    <div class="month-switcher">
+      <a href="{{ url_for('reports', month=prev_month) }}" class="btn btn-ghost btn-sm" aria-label="Previous month">&larr;</a>
+      <span class="month-switcher-label">{{ summary.month_label }}</span>
+      <a href="{{ url_for('reports', month=next_month) }}" class="btn btn-ghost btn-sm" aria-label="Next month">&rarr;</a>
+    </div>
+    <a href="{{ url_for('export_csv', month=summary.year_month) }}" class="btn btn-secondary btn-sm">Download CSV</a>
+    <a href="{{ url_for('export_pdf', month=summary.year_month) }}" class="btn btn-navy btn-sm">Download PDF</a>
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</div>
+
+<!-- Print Header -->
+<div class="print-only mb-2" style="border-bottom:2px solid #102A43; padding-bottom:10px;">
+  <h2 style="margin:0;">Student Expense Tracker &mdash; Monthly Financial Report</h2>
+  <p style="margin:4px 0 0; color:#64748B;">
+    Student: {{ current_user.full_name }} ({{ current_user.email }}) &middot; Period: {{ summary.month_label }}<br>
+    Don Bosco Institute of Technology, Bengaluru &middot; Department of CSE
+  </p>
+</div>
+
+<!-- Summary Cards -->
+<section class="grid grid-4 mb-3">
+  <div class="kpi-card accent-emerald">
+    <div class="kpi-label"><span>Total Income</span></div>
+    <div class="kpi-value income">{{ summary.income_paise|inr }}</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label"><span>Total Expenses</span></div>
+    <div class="kpi-value expense">{{ summary.expense_paise|inr }}</div>
+  </div>
+  <div class="kpi-card accent-navy">
+    <div class="kpi-label"><span>Net Balance</span></div>
+    <div class="kpi-value {{ 'income' if summary.balance_paise >= 0 else 'expense' }}">{{ summary.balance_paise|inr }}</div>
+  </div>
+  <div class="kpi-card accent-amber">
+    <div class="kpi-label"><span>Budget ({{ summary.budget_status }})</span></div>
+    <div class="kpi-value">{{ summary.budget_paise|inr if summary.has_budget else 'Not set' }}</div>
+    {% if summary.has_budget %}
+    <div class="kpi-hint">{{ summary.budget_percent }}% used &middot; Rem: {{ summary.remaining_budget_paise|inr }}</div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Category Summary -->
+<section class="grid grid-2 mb-3">
+  <div class="card">
+    <h3 class="card-title mb-2">Category-wise Expense Summary</h3>
+    {% if categories %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th class="num">Entries</th>
+            <th class="num">Share</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in categories %}
+          <tr>
+            <td><span class="cat-pill"><span class="cat-dot" style="background:{{ c.color }}"></span>{{ c.category_name }}</span></td>
+            <td class="num">{{ c.txn_count }}</td>
+            <td class="num">{{ c.percent }}%</td>
+            <td class="num font-semibold">{{ c.total_paise|inr }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted" style="margin:0;">No expenses recorded in {{ summary.month_label }}.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3 class="card-title mb-2">Income Source Summary</h3>
+    {% if income_categories %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th class="num">Entries</th>
+            <th class="num">Share</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in income_categories %}
+          <tr>
+            <td><span class="cat-pill"><span class="cat-dot" style="background:{{ c.color }}"></span>{{ c.category_name }}</span></td>
+            <td class="num">{{ c.txn_count }}</td>
+            <td class="num">{{ c.percent }}%</td>
+            <td class="num amt-income">{{ c.total_paise|inr }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted" style="margin:0;">No income recorded in {{ summary.month_label }}.</p>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Detailed Transaction Ledger -->
+<section class="card" style="padding:0; overflow:hidden;">
+  <div style="padding:16px 20px; border-bottom:1px solid var(--border);">
+    <h3 class="card-title">Complete Monthly Ledger &mdash; {{ summary.month_label }} ({{ transactions|length }} entries)</h3>
+  </div>
+  {% if transactions %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Method</th>
+          <th>Type</th>
+          <th class="num">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr>
+          <td style="white-space:nowrap;">{{ t.txn_date|date_in }}</td>
+          <td>
+            <strong>{{ t.title }}</strong>
+            {% if t.description %}<div class="text-muted" style="font-size:0.76rem;">{{ t.description }}</div>{% endif %}
+          </td>
+          <td>{{ t.category_name }}</td>
+          <td>{{ t.payment_method }}</td>
+          <td>{{ t.kind|title }}</td>
+          <td class="num {{ 'amt-income' if t.kind == 'income' else 'amt-expense' }}">
+            {{ '+' if t.kind == 'income' else '-' }}{{ t.amount_paise|inr }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No transactions for {{ summary.month_label }}</h3>
+    <p>Select another month or add transactions to populate this report.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

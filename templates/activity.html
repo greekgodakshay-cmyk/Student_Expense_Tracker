@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Activity History{% endblock %}
+{% block page_title %}Activity History{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Account Activity Log</h2>
+    <p class="page-subtitle">Recent audit trail of transactions, budget changes, categories, and savings goals.</p>
+  </div>
+</div>
+
+<section class="card" style="padding:0; overflow:hidden;">
+  {% if logs %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Module</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td style="white-space:nowrap;" class="text-muted">{{ log.created_at|datetime_in }}</td>
+          <td><span class="badge badge-info">{{ log.action.replace('_', ' ')|title }}</span></td>
+          <td class="text-muted">{{ log.entity_type.replace('_', ' ')|title }}</td>
+          <td>{{ log.summary }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No activity recorded yet</h3>
+    <p>Actions you perform inside the tracker will be logged here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

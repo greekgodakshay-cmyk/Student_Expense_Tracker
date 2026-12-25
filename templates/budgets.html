@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Budgets{% endblock %}
+{% block page_title %}Monthly Budgets{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Monthly Budget Management</h2>
+    <p class="page-subtitle">Set limits and track utilization thresholds: Green (&lt;70%), Amber (70&ndash;89%), Red (90&ndash;100%+).</p>
+  </div>
+  <div class="month-switcher">
+    <a href="{{ url_for('budgets', month=prev_month) }}" class="btn btn-ghost btn-sm" aria-label="Previous month">&larr;</a>
+    <span class="month-switcher-label">{{ summary.month_label }}</span>
+    <a href="{{ url_for('budgets', month=next_month) }}" class="btn btn-ghost btn-sm" aria-label="Next month">&rarr;</a>
+  </div>
+</div>
+
+<section class="grid grid-main-side mb-3">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">{{ summary.month_label }} Status</h3>
+        <div class="card-muted">Real-time utilization from your recorded expenses</div>
+      </div>
+      <span class="badge badge-{{ summary.budget_badge_class }}">{{ summary.budget_status }}</span>
+    </div>
+
+    <div class="grid grid-3 mb-2">
+      <div class="kpi-card accent-navy" style="padding:12px 14px;">
+        <div class="kpi-label"><span>Configured Budget</span></div>
+        <div class="kpi-value" style="font-size:1.25rem;">
+          {{ summary.budget_paise|inr if summary.has_budget else 'Not set' }}
+        </div>
+      </div>
+      <div class="kpi-card accent-red" style="padding:12px 14px;">
+        <div class="kpi-label"><span>Spent So Far</span></div>
+        <div class="kpi-value expense" style="font-size:1.25rem;">{{ summary.expense_paise|inr }}</div>
+      </div>
+      <div class="kpi-card accent-emerald" style="padding:12px 14px;">
+        <div class="kpi-label"><span>Remaining</span></div>
+        <div class="kpi-value {{ 'income' if summary.remaining_budget_paise >= 0 else 'expense' }}" style="font-size:1.25rem;">
+          {{ summary.remaining_budget_paise|inr if summary.has_budget else 'N/A' }}
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-track lg">
+      <div class="progress-fill {{ summary.budget_badge_class }}" data-progress-width="{{ summary.budget_bar_percent }}"></div>
+    </div>
+    <div class="flex-between mt-1" style="font-size:0.82rem;">
+      <span class="font-semibold">{{ summary.budget_percent }}% used</span>
+      <span class="text-muted">Thresholds: &lt;70% Safe &middot; 70&ndash;89% Warning &middot; 90&ndash;100% Red &middot; &gt;100% Exceeded</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title mb-2">{{ 'Update' if summary.has_budget else 'Set' }} Budget for {{ summary.month_label }}</h3>
+    <form method="post" action="{{ url_for('budgets', month=summary.year_month) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group mb-2">
+        <label for="b_ym" class="form-label">Month</label>
+        <input id="b_ym" name="year_month" type="month" class="form-control" required value="{{ summary.year_month }}">
+      </div>
+
+      <div class="form-group mb-2">
+        <label for="b_amount" class="form-label">Budget Limit (&#8377;)</label>
+        <input id="b_amount" name="amount" type="number" step="0.01" min="0" max="100000000" class="form-control" required
+               value="{{ summary.budget_paise|paise_input if summary.has_budget else '' }}" placeholder="e.g., 14000.00">
+        <span class="form-help">Enter 0 to set a zero budget limit.</span>
+      </div>
+
+      <div class="form-group mb-2">
+        <label for="b_notes" class="form-label">Notes <span class="text-muted">(optional)</span></label>
+        <textarea id="b_notes" name="notes" class="form-control" maxlength="250" placeholder="Optional plan or reminder...">{{ summary.budget_notes }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;">
+        {{ 'Update Monthly Budget' if summary.has_budget else 'Save Monthly Budget' }}
+      </button>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h3 class="card-title">Previous &amp; Saved Monthly Budgets</h3>
+  </div>
+  {% if budget_history %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th class="num">Budget</th>
+          <th class="num">Spent</th>
+          <th class="num">Remaining</th>
+          <th style="min-width:160px;">Utilization</th>
+          <th>Status</th>
+          <th class="num">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in budget_history %}
+        <tr>
+          <td>
+            <strong>{{ b.month_label }}</strong>
+            {% if b.notes %}<div class="text-muted" style="font-size:0.75rem;">{{ b.notes[:48] }}</div>{% endif %}
+          </td>
+          <td class="num">{{ b.budget_paise|inr }}</td>
+          <td class="num amt-expense">{{ b.expense_paise|inr }}</td>
+          <td class="num {{ 'amt-income' if b.remaining_budget_paise >= 0 else 'amt-expense' }}">{{ b.remaining_budget_paise|inr }}</td>
+          <td>
+            <div class="progress-track">
+              <div class="progress-fill {{ b.badge_class }}" data-progress-width="{{ b.bar_percent }}"></div>
+            </div>
+            <div class="text-muted" style="font-size:0.74rem; margin-top:2px;">{{ b.percent }}%</div>
+          </td>
+          <td><span class="badge badge-{{ b.badge_class }}">{{ b.status_label }}</span></td>
+          <td class="num">
+            <a href="{{ url_for('budgets', month=b.year_month) }}" class="btn btn-secondary btn-sm">Open</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No budgets recorded yet</h3>
+    <p>Use the form above to set your first monthly budget target.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

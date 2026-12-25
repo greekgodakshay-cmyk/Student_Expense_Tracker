@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Local Notification Centre</h2>
+    <p class="page-subtitle">Budget alerts (70%, 90%, exceeded) and monthly spending summaries generated locally.</p>
+  </div>
+  {% if unread_count > 0 %}
+  <form method="post" action="{{ url_for('mark_all_notifications_read') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary">Mark All as Read</button>
+  </form>
+  {% endif %}
+</div>
+
+<section class="card" style="padding:0; overflow:hidden;">
+  {% if notifications %}
+    {% for n in notifications %}
+    <div class="flex-between" style="padding:16px 20px; border-bottom:1px solid var(--border); background:{{ 'var(--emerald-soft)' if not n.is_read else 'transparent' }};">
+      <div style="max-width:780px;">
+        <div class="flex-gap mb-1">
+          <span class="badge badge-{{ 'warning' if n.level == 'warning' else ('danger' if n.level == 'danger' else ('success' if n.level == 'success' else 'info')) }}">
+            {{ n.level|title }}
+          </span>
+          <strong>{{ n.title }}</strong>
+          {% if not n.is_read %}<span class="badge badge-neutral">Unread</span>{% endif %}
+        </div>
+        <p style="margin:0 0 4px; color:var(--text-muted); font-size:0.9rem;">{{ n.message }}</p>
+        <div class="text-muted" style="font-size:0.75rem;">{{ n.created_at|datetime_in }}</div>
+      </div>
+      {% if not n.is_read %}
+      <form method="post" action="{{ url_for('mark_notification_read', notif_id=n.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Mark Read</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  {% else %}
+  <div class="empty-state">
+    <h3>You're all caught up</h3>
+    <p>Local alerts will appear here when your spending crosses 70%, 90%, or 100% of a monthly budget.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

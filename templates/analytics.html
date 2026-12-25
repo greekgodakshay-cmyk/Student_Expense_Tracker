@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics &amp; Insights{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Financial Analytics</h2>
+    <p class="page-subtitle">Real-time charts generated locally from your SQLite database using pure SVG.</p>
+  </div>
+  <div class="flex-gap">
+    <div class="month-switcher">
+      <a href="{{ url_for('analytics', month=prev_month) }}" class="btn btn-ghost btn-sm" aria-label="Previous month">&larr;</a>
+      <span class="month-switcher-label">{{ analytics.summary.month_label }}</span>
+      <a href="{{ url_for('analytics', month=next_month) }}" class="btn btn-ghost btn-sm" aria-label="Next month">&rarr;</a>
+    </div>
+    <a href="{{ url_for('reports', month=analytics.summary.year_month) }}" class="btn btn-secondary btn-sm">Export Report</a>
+  </div>
+</div>
+
+<!-- Highlight Strip -->
+<section class="grid grid-4 mb-3">
+  <div class="kpi-card accent-emerald">
+    <div class="kpi-label"><span>Income ({{ analytics.summary.month_label }})</span></div>
+    <div class="kpi-value income">{{ analytics.summary.income_paise|inr }}</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label"><span>Expenses ({{ analytics.summary.month_label }})</span></div>
+    <div class="kpi-value expense">{{ analytics.summary.expense_paise|inr }}</div>
+  </div>
+  <div class="kpi-card accent-navy">
+    <div class="kpi-label"><span>Savings Progress</span></div>
+    <div class="kpi-value">{{ analytics.savings.total_saved_paise|inr }}</div>
+    <div class="kpi-hint">{{ analytics.savings.percent }}% of {{ analytics.savings.total_target_paise|inr }} goal target</div>
+  </div>
+  <div class="kpi-card accent-amber">
+    <div class="kpi-label"><span>Highest Single Expense</span></div>
+    {% if analytics.highest_expense %}
+      <div class="kpi-value" style="font-size:1.25rem;">{{ analytics.highest_expense.amount_paise|inr }}</div>
+      <div class="kpi-hint">{{ analytics.highest_expense.title }} ({{ analytics.highest_expense.txn_date|date_short }})</div>
+    {% else %}
+      <div class="kpi-value" style="font-size:1.1rem; color:var(--text-muted);">None</div>
+      <div class="kpi-hint">No expenses in this month</div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Charts Row 1 -->
+<section class="grid grid-2 mb-3">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Category-wise Spending</h3>
+      <span class="card-muted">{{ analytics.summary.month_label }}</span>
+    </div>
+    <div class="donut-wrap">
+      <div id="categoryDonutChart" class="chart-box" style="min-height:180px; width:200px;"></div>
+      <ul id="categoryDonutLegend" class="chart-legend"></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Last 7 Days Expenditure</h3>
+      <span class="card-muted">Daily total</span>
+    </div>
+    <div id="last7DaysChart" class="chart-box"></div>
+  </div>
+</section>
+
+<!-- Charts Row 2 -->
+<section class="grid grid-2 mb-3">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Monthly Expense Trend (6 Months)</h3>
+      <span class="card-muted">Expenses in &#8377;</span>
+    </div>
+    <div id="monthlyExpenseChart" class="chart-box"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Income vs Expense Comparison</h3>
+      <div class="flex-gap" style="font-size:0.78rem;">
+        <span class="cat-pill"><span class="cat-dot" style="background:#16856B;"></span>Income</span>
+        <span class="cat-pill"><span class="cat-dot" style="background:#DC3545;"></span>Expense</span>
+      </div>
+    </div>
+    <div id="incomeVsExpenseChart" class="chart-box"></div>
+  </div>
+</section>
+
+<!-- Bottom Split: Budget Gauge & Payment Methods -->
+<section class="grid grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Budget Utilization</h3>
+      <span class="badge badge-{{ analytics.summary.budget_badge_class }}">{{ analytics.summary.budget_status }}</span>
+    </div>
+    {% if analytics.summary.has_budget %}
+      <div style="font-size:2rem; font-weight:800; color:var(--text); margin-bottom:6px;">
+        {{ analytics.summary.budget_percent }}%
+      </div>
+      <div class="progress-track lg mb-1">
+        <div class="progress-fill {{ analytics.summary.budget_badge_class }}" data-progress-width="{{ analytics.summary.budget_bar_percent }}"></div>
+      </div>
+      <p class="text-muted" style="font-size:0.86rem; margin:8px 0 0;">
+        Spent <strong>{{ analytics.summary.expense_paise|inr }}</strong> of
+        <strong>{{ analytics.summary.budget_paise|inr }}</strong>.
+        Remaining: <strong>{{ analytics.summary.remaining_budget_paise|inr }}</strong>.
+      </p>
+    {% else %}
+      <p class="text-muted" style="margin:0;">No budget set for {{ analytics.summary.month_label }}. <a href="{{ url_for('budgets', month=analytics.summary.year_month) }}">Set one now</a>.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Spending by Payment Method</h3>
+      <span class="card-muted">{{ analytics.summary.month_label }}</span>
+    </div>
+    {% if analytics.payment_methods %}
+      <div class="grid" style="gap:10px;">
+        {% for pm in analytics.payment_methods %}
+          {% set pct = (pm.total_paise * 100.0 / analytics.summary.expense_paise) if analytics.summary.expense_paise > 0 else 0 %}
+          <div>
+            <div class="flex-between" style="font-size:0.86rem; margin-bottom:4px;">
+              <strong>{{ pm.payment_method }}</strong>
+              <span>{{ pm.total_paise|inr }} <span class="text-muted">({{ pm.txn_count }} txn)</span></span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" data-progress-width="{{ pct|round(1) }}" style="background:var(--navy-soft);"></div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="margin:0;">No payment method data for this month yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<script id="analyticsData" type="application/json">{{ analytics|tojson }}</script>
+{% endblock %}
